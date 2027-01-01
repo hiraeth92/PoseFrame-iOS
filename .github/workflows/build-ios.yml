@@ -1,0 +1,47 @@
+name: Build iOS PoseFrame IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Unsigned IPA on Cloud Mac
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build PoseFrame.app (iOS Release, Unsigned for Sideloadly)
+        run: |
+          xcodebuild \
+            -project PoseFrame.xcodeproj \
+            -scheme PoseFrame \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package PoseFrame.ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/PoseFrame.app Payload/
+          zip -r PoseFrame.ipa Payload
+
+      - name: Upload PoseFrame.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoseFrame-iOS-IPA
+          path: PoseFrame.ipa
+          retention-days: 30
